@@ -284,4 +284,8 @@ Status: router-side rollout complete; device QA checklist pending.
 - Verified: ping 8.8.8.8 ~30ms, WireGuard tunnel to 10.10.10.1 up, RADIUS
   replying. Throughput from a bypassed LAN laptop: ~17-46 Mbps (Starlink varies)
   with router CPU at 94% — the hAP lite CPU is now the bottleneck.
-- Rollback: disable the ether1 client, enable the wlan1 client.
+- Disabled the wlan1 radio (`/interface wireless disable wlan1`): customers
+  join via a separate AP on ether2, so the radio only wasted power/CPU. Done
+  over the droplet hop (`root@droplet` -> `admin@10.10.10.2`); internet and
+  tunnel re-verified afterwards.
+- Rollback: enable wlan1, disable the ether1 client, enable the wlan1 client.
