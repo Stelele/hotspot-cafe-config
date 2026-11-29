@@ -25,7 +25,8 @@ Starlink (NAT)
 │   SSID "Cudy-Outdoor" 2.4GHz (ch 11)          │
 │   SSID (5GHz, different PSK)                   │
 └───────────────┬────────────────────────────────┘
-                │ wlan1 = WAN station (2.4GHz, DHCP 192.168.1.137)
+                │ ether1 = WAN cable to Cudy (DHCP 192.168.1.227)
+                │   (wlan1 2.4GHz station = disabled fallback)
         ┌───────┴──────────────── MikroTik hAP lite ──────────────────┐
         │  identity = njeremoto-cafe-01                                │
         │  bridge = LAN 192.168.88.1/24 (ether2,3,4)                  │
@@ -49,7 +50,7 @@ Starlink (NAT)
 | Router | MikroTik hAP lite (RB941-2nD): 650 MHz MIPS, 32 MB RAM, **2.4 GHz only** (no 5 GHz radio) |
 | RouterOS | 7.22.2 |
 | Identity | `njeremoto-cafe-01` (drives RADIUSDesk "New Arrivals" onboarding via NAS-Identifier) |
-| WAN uplink | `wlan1` in station mode → Cudy "Cudy-Outdoor" 2.4 GHz (ch 11) |
+| WAN uplink | `ether1` cable → Cudy (since 2026-11-29; ~46 Mbps, router CPU-bound). Fallback: `wlan1` station, DHCP client disabled |
 | LAN | bridge `192.168.88.1/24`, hotspot pool `192.168.88.2-254` |
 | Tunnel | WireGuard `10.10.10.2/32` (router) ↔ `10.10.10.1` (droplet) |
 | RADIUS | hotspot → `10.10.10.1` (site-wide secret), CoA on UDP 1700 |
