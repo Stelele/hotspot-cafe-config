@@ -57,6 +57,10 @@
     use-peer-dns=yes use-peer-ntp=yes comment="cudy-starlink-wan-ether1"
 /ip dhcp-client disable [find interface=wlan1]
 
+# Customers join via a separate AP on ether2, so the radio has no job left.
+# Disable it to save power and CPU (it kept scanning/associating otherwise):
+/interface wireless disable wlan1
+
 # ---- verify ----------------------------------------------------------------
 # /ip dhcp-client print       -> client on ether1 bound 192.168.1.x
 # /ip route print             -> 0.0.0.0/0 via 192.168.1.1, 192.168.1.0/24 on ether1
@@ -65,5 +69,6 @@
 # is now the ceiling, not the uplink.
 #
 # ---- rollback to the WiFi uplink ------------------------------------------
+# /interface wireless enable wlan1
 # /ip dhcp-client disable [find interface=ether1]
 # /ip dhcp-client enable  [find interface=wlan1]
