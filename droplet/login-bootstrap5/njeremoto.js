@@ -10,6 +10,7 @@
  *  1. Brand: bird logo next to the navbar title (engine sets the text; we prepend once).
  *  2. Buy button injected into the #nav-voucher pane -> Frappe checkout, with
  *     linklogin = this page URL so the portal returns #rd-voucher= here.
+ *  2b. Fair-use notice under the Buy button (no torrents / piracy; router enforces it).
  *  3. #rd-voucher= fragment receiver (ported from the old router login.html):
  *     fills #txtVoucher, clicks #btnConnect, sessionStorage stash + 2 retries +
  *     manual-code banner. Plus the dormant postMessage listener for iframe mode.
@@ -66,7 +67,13 @@
             '<a id="rd-buy-btn" href="' + href + '" ' +
             'style="display:block;width:100%;box-sizing:border-box;padding:12px;border-radius:8px;' +
             'background:' + TEAL + ';color:#06232a;font-size:15px;font-weight:600;text-align:center;text-decoration:none;">' +
-            'Buy a WiFi Voucher</a>';
+            'Buy a WiFi Voucher</a>' +
+            // Fair-use notice (Starlink AUP; enforced on the router by
+            // mikrotik/06-fair-use.rsc).
+            '<p id="rd-fair-use" style="font-size:11px;color:#6c757d;margin:12px 0 0;line-height:1.4;">' +
+            'By connecting you agree to our fair-use rules: no torrents or other file-sharing apps, ' +
+            'no pirated movies, music or software, and nothing illegal. ' +
+            'Breaking these rules ends your access without a refund.</p>';
         pane.appendChild(wrap);
 
         // Bird above the voucher input for a touch of the old design.
