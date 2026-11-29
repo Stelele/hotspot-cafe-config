@@ -273,3 +273,15 @@ progress (spec: radius_desk
   premise; dedicated FC benches don't auto-sleep).
 
 Status: router-side rollout complete; device QA checklist pending.
+
+## PART 11 — WAN switched to ether1 (2026-11-29)
+
+- Owner cabled ether1 to the Cudy. ether1 was already in the WAN list and not
+  bridged, so firewall/NAT needed nothing.
+- Added DHCP client on ether1 (bound `192.168.1.227/24`, gw `192.168.1.1`) and
+  disabled wlan1's client: both lease from the same Cudy subnet, so keeping
+  both would fight over the connected route.
+- Verified: ping 8.8.8.8 ~30ms, WireGuard tunnel to 10.10.10.1 up, RADIUS
+  replying. Throughput from a bypassed LAN laptop: ~17-46 Mbps (Starlink varies)
+  with router CPU at 94% — the hAP lite CPU is now the bottleneck.
+- Rollback: disable the ether1 client, enable the wlan1 client.

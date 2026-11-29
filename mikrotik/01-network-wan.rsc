@@ -43,3 +43,27 @@
 # /ip dhcp-client print      -> bound, 192.168.1.x from the Cudy
 # /ping 8.8.8.8              -> replies ~30-50ms
 # /interface wireless registration-table print -> uptime climbing, not 1s loops
+
+# ============================================================================
+# 2026-11-29 : WAN moved from wlan1 (2.4GHz station) to ether1 (cable to Cudy)
+# ----------------------------------------------------------------------------
+# ether1 was already in the WAN list and outside the bridge (defconf), so the
+# masquerade + WAN input-drop rules needed no change. ether1 and wlan1 lease
+# from the SAME Cudy subnet (192.168.1.0/24) - two DHCP clients on one subnet
+# fight over the connected route, so wlan1's client is DISABLED, not kept as a
+# distance-2 failover.
+# ============================================================================
+/ip dhcp-client add interface=ether1 add-default-route=yes default-route-distance=1 \
+    use-peer-dns=yes use-peer-ntp=yes comment="cudy-starlink-wan-ether1"
+/ip dhcp-client disable [find interface=wlan1]
+
+# ---- verify ----------------------------------------------------------------
+# /ip dhcp-client print       -> client on ether1 bound 192.168.1.x
+# /ip route print             -> 0.0.0.0/0 via 192.168.1.1, 192.168.1.0/24 on ether1
+# /ping 10.10.10.1            -> tunnel up (keepalive re-homes it)
+# Measured: ~46 Mbps download with the router CPU at 94% - the hAP lite's CPU
+# is now the ceiling, not the uplink.
+#
+# ---- rollback to the WiFi uplink ------------------------------------------
+# /ip dhcp-client disable [find interface=ether1]
+# /ip dhcp-client enable  [find interface=wlan1]
