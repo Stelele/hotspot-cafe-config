@@ -160,8 +160,9 @@ Key design decisions:
 
 | Change | Where | Value |
 |--------|-------|-------|
-| Per-device connection cap | `/ip firewall filter` rule 23 | `chain=forward src-address=192.168.88.0/24 connection-state=new connection-limit=300,32 action=drop` |
-| Ad-blocking DNS | `/ip dns` | `94.140.14.14,94.140.15.15` (AdGuard) — applies to all hotspot clients (they resolve via 192.168.88.1) |
+| Per-device connection cap | `/ip firewall filter` rule 23 | `chain=forward src-address=192.168.88.0/24 connection-state=new connection-limit=150,32 action=drop` (was 300; lowered 2026-11-29 for fair use) |
+| Filtering DNS | `/ip dns` | `94.140.14.15,94.140.15.16` (AdGuard Family: ads/trackers + adult + malware; was AdGuard default until 2026-11-29) — applies to all hotspot clients (they resolve via 192.168.88.1) |
+| Fair-use port allowlist | `06-fair-use.rsc`, chain `fair-use` | NEW customer connections only on web/email/messaging/call/IPsec ports; everything else (torrents, P2P) dropped. Staff MACs exempt. Added after a Starlink copyright notice (2026-11-29) |
 
 ### Voucher self-service (2026-09)
 

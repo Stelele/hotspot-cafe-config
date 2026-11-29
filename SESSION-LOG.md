@@ -289,3 +289,27 @@ Status: router-side rollout complete; device QA checklist pending.
   over the droplet hop (`root@droplet` -> `admin@10.10.10.2`); internet and
   tunnel re-verified afterwards.
 - Rollback: enable wlan1, disable the ether1 client, enable the wlan1 client.
+
+## PART 12 — Fair use: torrent/P2P block (2026-11-29)
+
+- Trigger: Starlink copyright notice for a customer torrenting.
+- `mikrotik/06-fair-use.rsc`, applied live via the droplet hop with `/import`:
+  - `fair-use` chain jumped from forward for NEW customer->WAN connections.
+    Allows TCP 80/443, email (465/587/993/995), WhatsApp/push
+    (5222/5223/5228/2197), Zoom TCP 8801-8802, call UDP ranges
+    (3478-3497, 19302-19309, 8801-8810, FaceTime), NTP, IPsec 500/4500, ICMP;
+    drops the rest. QUIC (UDP 443) stays blocked from phase 4.
+  - Exempt by MAC: mgmt laptop ethernet `B0:7B:...`, mgmt laptop wifi
+    `3E:37:...` (randomized MAC, logs in with a voucher), osmond-work.
+  - Per-device connection cap 300 -> 150.
+  - DNS -> AdGuard Family `94.140.14.15,94.140.15.16`.
+- Verified from the laptop with its exemption disabled for 45s (router re-enabled
+  it itself): TCP 443/80/5222 open; 6881 (BitTorrent), 51413 (Transmission)
+  and 22 blocked; https://www.google.com 200; pornhub.com -> 94.140.14.35
+  (AdGuard block), wikipedia resolves normally.
+- Fair-use notice added under the Buy button on the RADIUSDesk login page
+  (`droplet/login-bootstrap5/njeremoto.js`, deployed to
+  `/var/www/rdcore/login/bootstrap5/js/`; backup `/root/njeremoto.js.bak-20261129`).
+  RADIUSDesk's own T&C option was not used: the bootstrap5 theme never wires
+  `t_c_url` into the link and only enforces the checkbox on click-to-connect.
+- Rollback: see the end of `06-fair-use.rsc`.
