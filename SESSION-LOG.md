@@ -329,3 +329,21 @@ Status: router-side rollout complete; device QA checklist pending.
   - 5 GiB used: Reject "you have used all your data allowance".
   - first login 6 days ago: Reject "The time for voucher ... is depleted".
   - test rows removed afterwards.
+
+## PART 14 — Welcome back: re-offer a phone's voucher (2026-11-30)
+
+- Problem: phones auto-login after a guest-portal purchase and the
+  captive-portal window closes before the customer sees the code.
+- `droplet/login-bootstrap5/njeremoto.js`:
+  - the Buy link now carries `mac=` (the router already passes the device MAC
+    to the login page);
+  - on load, if the device isn't mid-purchase, it calls ERPNext
+    `get_welcome_back_voucher?mac=` and shows "Welcome back! Your <plan>
+    voucher is <code>" with a one-tap Connect.
+- radius_desk branch `feat/welcome-back-voucher`: `client_mac` on Voucher
+  Sale, the guest lookup (Completed Web sales from that MAC in the last 5 days,
+  skipping vouchers RadiusDesk reports depleted/expired/100% used), CORS for the
+  portal origin only, plus a fix to the RadiusDesk voucher lookup
+  (needs `cloud_id` + JSON `filter`, rows under `items`).
+- Deploy order: radius_desk first (Frappe Cloud), then copy njeremoto.js to
+  `/var/www/rdcore/login/bootstrap5/js/` on the droplet.
