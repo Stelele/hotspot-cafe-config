@@ -359,6 +359,13 @@ Status: router-side rollout complete; device QA checklist pending.
   ACAO only for radius.giftmugweni.com, POST refused (403). The custom page in a
   390x844 window: fair-use notice shown, Buy link carries mac, lookup 200, no box,
   `miss` tracked.
+- End-to-end live test 2026-11-30 (owner's EcoCash, $0.50 3 Hour plan):
+  checkout opened with `?embed=1&mac=02:00:00:00:00:01` -> paid -> voucher
+  created (RadiusDesk voucher id 81, extra_value `RD-VS-20261130-00060`). The
+  lookup returned it (also when queried as `02-00-...`); the live login page
+  opened as that MAC showed "Welcome back! Your 3 Hour voucher is <code>",
+  pre-filled the code and tracked `shown`. Connect was not pressed (that needs
+  the cafe network); the voucher stays `new` and usable.
 - No one technical is on site this week, so real-phone proof comes from a
   TEMPORARY tracker in index.html: the page requests
   `img/rd-wb.gif?e=miss|fail|error|shown|connect&mac=` and nginx logs it with
