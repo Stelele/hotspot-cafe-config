@@ -41,8 +41,13 @@ def platform(ua: str) -> str:
 
 
 def mac_key(mac: str) -> str:
+    """12 uppercase hex digits, or "" — compared format-insensitively in SQL."""
     digits = re.sub(r"[^0-9A-Fa-f]", "", mac or "").upper()
-    return "-".join(digits[i : i + 2] for i in range(0, 12, 2)) if len(digits) == 12 else ""
+    return digits if len(digits) == 12 else ""
+
+
+def show_mac(mac: str) -> str:
+    return "-".join(mac[i : i + 2] for i in range(0, 12, 2)) if mac else "(no mac)"
 
 
 def read_events():
@@ -62,14 +67,16 @@ def read_events():
                         "time": dt.datetime.strptime(m["time"], "%d/%b/%Y:%H:%M:%S %z").replace(tzinfo=None),
                         "event": (q.get("e") or ["?"])[0],
                         "mac": mac_key((q.get("mac") or [""])[0]),
+                        "status": (q.get("status") or [""])[0],
                         "platform": platform(m["ua"]),
                     }
                 )
     return sorted(events, key=lambda e: e["time"])
 
 
-def session_after(mac: str, when: dt.datetime) -> tuple[str, str] | None:
-    """First RADIUS session from this MAC starting within CONNECT_WINDOW of when."""
+def session_after(mac: str, when: dt.datetime) -> tuple[str, str] | str | None:
+    """First RADIUS session from this MAC starting within CONNECT_WINDOW of
+    when, None if there is none, or an error string if MySQL failed."""
     if not mac:
         return None
     start = when.strftime("%Y-%m-%d %H:%M:%S")
@@ -78,11 +85,15 @@ def session_after(mac: str, when: dt.datetime) -> tuple[str, str] | None:
         "SELECT username, acctstarttime FROM ("
         " SELECT username, acctstarttime, callingstationid FROM radacct"
         " UNION ALL SELECT username, acctstarttime, callingstationid FROM radacct_history"
-        f") s WHERE callingstationid = '{mac}'"
+        # RouterOS sends 3E-37-08-...; compare on hex digits so any format matches.
+        f") s WHERE REPLACE(REPLACE(UPPER(callingstationid), '-', ''), ':', '') = '{mac}'"
         f" AND acctstarttime BETWEEN '{start}' - INTERVAL 5 SECOND AND '{end}'"
         " ORDER BY acctstarttime LIMIT 1"
     )
-    out = subprocess.run(["mysql", "-N", "rd", "-e", sql], capture_output=True, text=True, check=True).stdout
+    try:
+        out = subprocess.run(["mysql", "-N", "rd", "-e", sql], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as err:
+        return f"LOOKUP ERROR: {getattr(err, 'stderr', '') or err}".strip()
     row = out.strip().split("\t")
     return (row[0], row[1]) if len(row) == 2 else None
 
@@ -97,7 +108,7 @@ def main():
     counts = collections.Counter((e["event"], e["platform"]) for e in events)
     platforms = sorted({e["platform"] for e in events})
     print(f"{'event':<10}" + "".join(f"{p:>14}" for p in platforms) + f"{'total':>8}")
-    for event in ("miss", "fail", "shown", "connect"):
+    for event in ("miss", "fail", "error", "shown", "connect"):
         row = [counts[(event, p)] for p in platforms]
         print(f"{event:<10}" + "".join(f"{n:>14}" for n in row) + f"{sum(row):>8}")
     devices = {e["mac"] for e in events if e["event"] == "shown" and e["mac"]}
@@ -109,14 +120,20 @@ def main():
         ok = 0
         for e in connects:
             hit = session_after(e["mac"], e["time"])
-            ok += bool(hit)
-            result = f"OK  {hit[0]} started {hit[1]}" if hit else "NO SESSION FOUND"
-            print(f"  {e['time']}  {e['platform']:<12} {e['mac'] or '(no mac)':<18} {result}")
+            if isinstance(hit, tuple):
+                ok += 1
+                result = f"OK  {hit[0]} started {hit[1]}"
+            else:
+                result = hit or "NO SESSION FOUND"
+            print(f"  {e['time']}  {e['platform']:<12} {show_mac(e['mac']):<18} {result}")
         print(f"\n{ok}/{len(connects)} taps got the device back online.")
 
     fails = [e for e in events if e["event"] == "fail"]
     if fails:
-        print("\nLookup failures (CORS/fetch/timeout) by platform:", dict(collections.Counter(e["platform"] for e in fails)))
+        print("\nLookup failures (network/CORS/timeout) by platform:", dict(collections.Counter(e["platform"] for e in fails)))
+    errors = [e for e in events if e["event"] == "error"]
+    if errors:
+        print("ERPNext error replies by status:", dict(collections.Counter(e["status"] or "?" for e in errors)))
 
 
 if __name__ == "__main__":

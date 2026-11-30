@@ -168,17 +168,19 @@
         receiveCode(d.code);
     });
 
+    // Returns true when it took over the screen (delivering, retrying or
+    // showing a fresh purchase's code), so welcome back must stay out of it.
     function rescueCheck() {
         var m = /(?:^|[#&])rd-voucher=([^&#]+)/.exec(window.location.hash || '');
         if (m) {
             try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
             var code = m[1];
             try { code = decodeURIComponent(code); } catch (e) {}
-            if (CODE_RE.test(code)) { receiveCode(code); return; }
+            if (CODE_RE.test(code)) { receiveCode(code); return true; }
         }
         var stashed = stashGet('rd_voucher_code');
-        if (!stashed || !CODE_RE.test(stashed)) return;
-        if (!hasError()) { stashDel('rd_voucher_code'); stashDel('rd_voucher_attempts'); return; }
+        if (!stashed || !CODE_RE.test(stashed)) return false;
+        if (!hasError()) { stashDel('rd_voucher_code'); stashDel('rd_voucher_attempts'); return false; }
         var attempts = parseInt(stashGet('rd_voucher_attempts') || '0', 10) + 1;
         stashSet('rd_voucher_attempts', String(attempts));
         if (attempts <= MAX_RETRIES) {
@@ -190,17 +192,20 @@
             var input = document.getElementById('txtVoucher');
             if (input) input.value = stashed;
         }
+        return true;
     }
 
     /* ---------- 5. Temporary welcome-back tracker ---------- */
-    // Events: miss (lookup found nothing), fail (lookup errored or timed out:
-    // a CORS/fetch problem in a captive-portal browser shows up here), shown
+    // Events: miss (lookup found nothing), fail (network/CORS error or 8 s
+    // timeout: a captive-portal browser problem shows up here), error (ERPNext
+    // answered with a non-2xx status, sent as &status=), shown
     // (banner rendered), connect (Connect tapped).
-    function track(event, mac) {
+    function track(event, mac, status) {
         try {
             var img = new Image();
             img.src = 'img/rd-wb.gif?e=' + encodeURIComponent(event) +
-                '&mac=' + encodeURIComponent(mac || '') + '&t=' + Date.now();
+                '&mac=' + encodeURIComponent(mac || '') +
+                (status ? '&status=' + encodeURIComponent(status) : '') + '&t=' + Date.now();
         } catch (e) {}
     }
 
@@ -263,14 +268,26 @@
         var mac = deviceMac();
         if (!mac || !window.fetch) return;
         var done = false;
-        var timer = setTimeout(function () { done = true; track('fail', mac); }, 8000);
-        fetch(WELCOME_API + '?mac=' + encodeURIComponent(mac), { credentials: 'omit' })
-            .then(function (r) { return r.ok ? r.json() : null; })
+        // Abort on timeout so an unanswered request doesn't hold a connection
+        // open on a not-yet-authenticated captive network.
+        var ctl = window.AbortController ? new AbortController() : null;
+        var timer = setTimeout(function () {
+            done = true;
+            if (ctl) ctl.abort();
+            track('fail', mac);
+        }, 8000);
+        var opts = { credentials: 'omit' };
+        if (ctl) opts.signal = ctl.signal;
+        fetch(WELCOME_API + '?mac=' + encodeURIComponent(mac), opts)
+            .then(function (r) {
+                if (r.ok) return r.json();
+                if (!done) { done = true; clearTimeout(timer); track('error', mac, r.status); }
+                return null;
+            })
             .then(function (d) {
                 if (done) return;
                 done = true;
                 clearTimeout(timer);
-                if (d === null) { track('fail', mac); return; }
                 var m = (d && d.message) || {};
                 if (m.found && CODE_RE.test(m.voucher_code || '')) {
                     showWelcomeBack(m.voucher_code, typeof m.plan === 'string' ? m.plan : '', mac);
@@ -287,8 +304,7 @@
     }
 
     function onReady() {
-        rescueCheck();
-        welcomeBackCheck();
+        if (!rescueCheck()) welcomeBackCheck();
     }
 
     if (document.readyState === 'loading') {
