@@ -101,11 +101,32 @@ Both profiles share the rate `Mikrotik-Rate-Limit := 10M/5M 15M/8M 10M/5M 5/5`
 |---------|----|-----|------|------|---------|
 | `1 Hour Uncapped` | 49 | vouchers (user=pass) | 3600 s **hard** cap | none | `Simultaneous-Use := 1` |
 | `Permanent` | 51 | permanent users | unlimited | none | `Simultaneous-Use := 1` |
+| `5 GB 5 Days` | 56 | vouchers (user=pass) | **5 days from first login** | **5 GiB hard** | `Simultaneous-Use := 1` |
 
 radgroupcheck (SimpleAdd_49): `Rd-Reset-Type-Time := never`,
 `Rd-Total-Time := 3600`, `Rd-Cap-Type-Time := hard`, `Simultaneous-Use := 1`.
 radgroupcheck (SimpleAdd_51): `Simultaneous-Use := 1` only (no time/data).
 radgroupreply (both): `Fall-Through := Yes`, `Mikrotik-Rate-Limit := <above>`.
+
+Later profiles (52-55: 24/3/6 Hour Uncapped, Permanent 3-Device) follow the same
+pattern. `5 GB 5 Days` (56, added 2026-11-30) is different:
+
+- radgroupcheck (SimpleAdd_56): `Rd-Reset-Type-Data := never`,
+  `Rd-Total-Data := 5368709120`, `Rd-Cap-Type-Data := hard`,
+  `Rd-Voucher := 05-00-00-00`, `Simultaneous-Use := 1`.
+- radgroupreply: `Fall-Through := Yes`,
+  `Mikrotik-Rate-Limit := 20M/10M 30M/15M 20M/10M 5/5` (double the others).
+- `Rd-Voucher` (DD-HH-MM-SS) on the **group** makes every voucher on this
+  profile expire 5 days after its first session (`RADIUSdesk_voucher_check`
+  counts from the earliest `radacct_history` row). That is the policy behind
+  RADIUSDesk's per-voucher "activate on login", applied to the whole profile so
+  the Frappe app needs no change.
+- The data cap is enforced mid-session: the Access-Accept carries
+  `Mikrotik-Total-Limit(+Gigawords)` = bytes left, so the router ends the
+  session at the cap.
+- Created by direct SQL mirroring `profiles/simple-add.json` (no API password
+  on hand); backup of the tables before the change:
+  `/root/rd-profiles-bak-20261130.sql` on the droplet.
 
 ## 5. Repository layout
 

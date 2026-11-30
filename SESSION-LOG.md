@@ -313,3 +313,19 @@ Status: router-side rollout complete; device QA checklist pending.
   RADIUSDesk's own T&C option was not used: the bootstrap5 theme never wires
   `t_c_url` into the link and only enforces the checkbox on click-to-connect.
 - Rollback: see the end of `06-fair-use.rsc`.
+
+## PART 13 — `5 GB 5 Days` profile (2026-11-30)
+
+- Owner asked for a data bundle: 5 GB, 5 days, generous speed. Chosen: valid
+  5 days from first login, 5 GiB hard cap, 20M/10M (burst 30M/15M), one device.
+  Not sold in ERPNext yet (no Voucher Plan / Item) — RADIUSDesk only.
+- Profile id 56, component `SimpleAdd_56`; attributes in README section 4.
+- Verified with radclient from the droplet against a throwaway voucher
+  `zz-5gb-test` (NAS-Identifier njeremoto-cafe-01):
+  - fresh: Accept, `Mikrotik-Total-Limit` 1 GiB + 1 gigaword (= 5 GiB),
+    `Session-Timeout 432000`, rate 20M/10M.
+  - first login 4 days ago + 4.5 GiB used: Accept, ~512 MiB left,
+    `Session-Timeout 86400`.
+  - 5 GiB used: Reject "you have used all your data allowance".
+  - first login 6 days ago: Reject "The time for voucher ... is depleted".
+  - test rows removed afterwards.
