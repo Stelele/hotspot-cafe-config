@@ -334,25 +334,36 @@ Status: router-side rollout complete; device QA checklist pending.
 
 - Problem: phones auto-login after a guest-portal purchase and the
   captive-portal window closes before the customer sees the code.
-- `droplet/login-bootstrap5/njeremoto.js`:
-  - the Buy link now carries `mac=` (the router already passes the device MAC
-    to the login page);
-  - on load, if the device isn't mid-purchase, it calls ERPNext
+- **Customers see the custom droplet page `login/njeremoto/index.html`**
+  (RADIUSDesk detail 21 `theme='Custom'`), not the stock bootstrap5 page.
+  bootstrap5 + `js/njeremoto.js` only runs if detail 21 is rolled back to
+  `Default`. The PART 12 fair-use notice had gone into bootstrap5 only, so
+  customers never saw it; it is now on the custom pages too.
+- `droplet/login-njeremoto/index.html` (deployed 2026-11-30; backup of the
+  previous index/usage in `/root/login-njeremoto.bak-20261130/`):
+  - fair-use notice under the Buy button;
+  - the Buy link carries `mac=` (the router passes the device MAC to the page);
+  - on load, unless a purchase is arriving (`#rd-voucher=`), and only on
+    `radius.giftmugweni.com` (the one CORS-allowed origin), it calls ERPNext
     `get_welcome_back_voucher?mac=` and shows "Welcome back! Your <plan>
-    voucher is <code>" with a one-tap Connect.
-- radius_desk branch `feat/welcome-back-voucher`: `client_mac` on Voucher
+    voucher is <code>" with a Connect button that goes through the
+    page's server-side `submitVoucher` (api-login.php).
+- `usage.html`: fair-use notice and `mac=` on its Buy link. No welcome back:
+  it's usually reached by typing the status host, without router context.
+- radius_desk PR #10 (merged, deployed 2026-11-30): `client_mac` on Voucher
   Sale, the guest lookup (Completed Web sales from that MAC in the last 5 days,
   skipping vouchers RadiusDesk reports depleted/expired/100% used), CORS for the
   portal origin only, plus a fix to the RadiusDesk voucher lookup
   (needs `cloud_id` + JSON `filter`, rows under `items`).
-- Deploy order: radius_desk first (Frappe Cloud), then copy njeremoto.js to
-  `/var/www/rdcore/login/bootstrap5/js/` and `rd-wb.gif` to
-  `/var/www/rdcore/login/bootstrap5/img/` on the droplet.
+- Live checks 2026-11-30: lookup 200 `{"found": false}` for an unknown MAC,
+  ACAO only for radius.giftmugweni.com, POST refused (403). The custom page in a
+  390x844 window: fair-use notice shown, Buy link carries mac, lookup 200, no box,
+  `miss` tracked.
 - No one technical is on site this week, so real-phone proof comes from a
-  TEMPORARY tracker (njeremoto.js section 5): the page requests
-  `img/rd-wb.gif?e=miss|fail|shown|connect&mac=` and nginx logs it with the
-  browser. `droplet/welcome-back-report.py` counts events by Android/iPhone
+  TEMPORARY tracker in index.html: the page requests
+  `img/rd-wb.gif?e=miss|fail|error|shown|connect&mac=` and nginx logs it with
+  the browser. `droplet/welcome-back-report.py` counts events by Android/iPhone
   and checks each Connect tap against a RADIUS session from the same MAC
   within 120 s. Run:
   `ssh root@droplet 'python3 -' < droplet/welcome-back-report.py`.
-  Remove the tracker, gif and script once proven.
+  Remove the tracker, `img/rd-wb.gif` and the script once proven.
