@@ -346,4 +346,13 @@ Status: router-side rollout complete; device QA checklist pending.
   portal origin only, plus a fix to the RadiusDesk voucher lookup
   (needs `cloud_id` + JSON `filter`, rows under `items`).
 - Deploy order: radius_desk first (Frappe Cloud), then copy njeremoto.js to
-  `/var/www/rdcore/login/bootstrap5/js/` on the droplet.
+  `/var/www/rdcore/login/bootstrap5/js/` and `rd-wb.gif` to
+  `/var/www/rdcore/login/bootstrap5/img/` on the droplet.
+- No one technical is on site this week, so real-phone proof comes from a
+  TEMPORARY tracker (njeremoto.js section 5): the page requests
+  `img/rd-wb.gif?e=miss|fail|shown|connect&mac=` and nginx logs it with the
+  browser. `droplet/welcome-back-report.py` counts events by Android/iPhone
+  and checks each Connect tap against a RADIUS session from the same MAC
+  within 120 s. Run:
+  `ssh root@droplet 'python3 -' < droplet/welcome-back-report.py`.
+  Remove the tracker, gif and script once proven.

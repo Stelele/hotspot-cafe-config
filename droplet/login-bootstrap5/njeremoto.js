@@ -20,6 +20,12 @@
  *     next time the device lands here, ask ERPNext for its recent voucher and
  *     show it with a one-tap Connect. Needs radius_desk with
  *     get_welcome_back_voucher (it sends the CORS header for this origin).
+ *  5. TEMPORARY welcome-back tracker (added 2026-11-30, remove once the
+ *     feature is proven on real phones): each step requests img/rd-wb.gif on
+ *     this droplet so nginx's access log records it with the browser.
+ *     droplet/welcome-back-report.sh matches the log against RADIUS logins.
+ *     Sends only the event and the device MAC (already in this page's URL);
+ *     never the voucher code.
  */
 (function () {
     'use strict';
@@ -186,8 +192,20 @@
         }
     }
 
+    /* ---------- 5. Temporary welcome-back tracker ---------- */
+    // Events: miss (lookup found nothing), fail (lookup errored or timed out:
+    // a CORS/fetch problem in a captive-portal browser shows up here), shown
+    // (banner rendered), connect (Connect tapped).
+    function track(event, mac) {
+        try {
+            var img = new Image();
+            img.src = 'img/rd-wb.gif?e=' + encodeURIComponent(event) +
+                '&mac=' + encodeURIComponent(mac || '') + '&t=' + Date.now();
+        } catch (e) {}
+    }
+
     /* ---------- 4. Welcome back ---------- */
-    function showWelcomeBack(code, plan) {
+    function showWelcomeBack(code, plan, mac) {
         var tries = 0;
         var t = setInterval(function () {
             tries += 1;
@@ -224,6 +242,7 @@
                 ';color:#06232a;font-weight:600;text-decoration:none;');
             btn.addEventListener('click', function (e) {
                 e.preventDefault();
+                track('connect', mac);
                 submitCode(code);
             });
             box.appendChild(planLine);
@@ -232,6 +251,7 @@
             pane.insertBefore(box, pane.firstChild);
             var input = document.getElementById('txtVoucher');
             if (input && !input.value) input.value = code;
+            track('shown', mac);
         }, 300);
     }
 
@@ -243,18 +263,27 @@
         var mac = deviceMac();
         if (!mac || !window.fetch) return;
         var done = false;
-        var timer = setTimeout(function () { done = true; }, 8000);
+        var timer = setTimeout(function () { done = true; track('fail', mac); }, 8000);
         fetch(WELCOME_API + '?mac=' + encodeURIComponent(mac), { credentials: 'omit' })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (d) {
-                clearTimeout(timer);
                 if (done) return;
+                done = true;
+                clearTimeout(timer);
+                if (d === null) { track('fail', mac); return; }
                 var m = (d && d.message) || {};
                 if (m.found && CODE_RE.test(m.voucher_code || '')) {
-                    showWelcomeBack(m.voucher_code, typeof m.plan === 'string' ? m.plan : '');
+                    showWelcomeBack(m.voucher_code, typeof m.plan === 'string' ? m.plan : '', mac);
+                } else {
+                    track('miss', mac);
                 }
             })
-            .catch(function () { clearTimeout(timer); }); // best effort: never block login
+            .catch(function () { // best effort: never block login
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                track('fail', mac);
+            });
     }
 
     function onReady() {
