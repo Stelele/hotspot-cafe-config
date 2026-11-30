@@ -18,7 +18,8 @@
 #     NOTE: no free resolver has a "P2P / piracy" category; layer 1 is what
 #     actually stops torrents.
 #  4. (Not on the router) the fair-use notice on the RADIUSDesk login page:
-#     droplet/login-bootstrap5/njeremoto.js.
+#     droplet/login-njeremoto/index.html + usage.html (the live custom pages;
+#     also in droplet/login-bootstrap5/njeremoto.js for the fallback theme).
 #
 # Staff devices are exempt by MAC (SSH to the droplet, git over port 22, VPNs).
 # Add a device: copy one of the `return src-mac-address=` lines.

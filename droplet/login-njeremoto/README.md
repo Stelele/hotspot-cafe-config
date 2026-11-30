@@ -16,6 +16,12 @@ Source of truth: `droplet/login-njeremoto/` in this repo (scp to deploy).
   Submits to `api-login.php` (same-origin fetch); overlay spinner on every
   attempt; lands on usage-first dst. `#rd-voucher=` receiver auto-submits.
   Zero `http://` refs (verified).
+- Welcome back (2026-11-30): `index.html` asks ERPNext
+  `get_welcome_back_voucher?mac=` for the device's recent live voucher and
+  offers it with one tap; the Buy links carry `mac=` so sales record the device.
+  A TEMPORARY tracker logs `img/rd-wb.gif?e=...` hits for
+  `droplet/welcome-back-report.py` (see SESSION-LOG PART 14). Both pages show
+  the fair-use notice under the Buy button.
 - `usage.html`: dual-mode usage-or-login at
   `https://status-radius.giftmugweni.com` (bare domain 302s here via nginx).
   Session mode shows live counters (uptime, session-time-left, data) polled

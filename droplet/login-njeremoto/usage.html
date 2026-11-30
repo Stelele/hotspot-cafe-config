@@ -49,6 +49,7 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
   cursor: pointer; font-family: inherit; }
 #rd-buy { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.12); }
 #rd-buy p { color: rgba(255,255,255,.6); font-size: 12px; margin: 0 0 10px; line-height: 1.4; }
+#rd-buy p.rd-fair-use { margin: 12px 0 0; font-size: 11px; color: rgba(255,255,255,.5); }
 #rd-buy a { display: block; width: 100%; padding: 12px; border-radius: 8px;
   border: 1px solid var(--teal); color: var(--teal); font-size: 15px; font-weight: 600;
   text-align: center; text-decoration: none; }
@@ -105,6 +106,10 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
       <div id="rd-buy">
         <p>No voucher yet? Buy one with EcoCash / InnBucks / Omari — you will be connected automatically.</p>
         <a id="rd-buy-btn" href="#">Buy a WiFi Voucher</a>
+        <!-- Fair-use notice (Starlink AUP; enforced on the router by mikrotik/06-fair-use.rsc). -->
+        <p class="rd-fair-use">By connecting you agree to our fair-use rules: no torrents or other
+          file-sharing apps, no pirated movies, music or software, and nothing illegal. Breaking these
+          rules ends your access without a refund.</p>
       </div>
     </div>
     <div id="tab-userpass" class="tab-content">
@@ -257,9 +262,14 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
   // serve identical files, so the status host returns here with no difference.
   var PORTAL = 'https://njeremoto.jh.erpnext.com/voucher-checkout/?embed=1';
   var CANONICAL_LOGIN = 'https://radius.giftmugweni.com' + window.location.pathname;
+  // mac= (when the router passed one) lets the sale record this device for
+  // welcome back on index.html. Welcome back itself isn't offered here: this
+  // page is usually reached by typing the status host, without router context.
+  var deviceMac = /^[0-9A-Fa-f]{2}([:-]?[0-9A-Fa-f]{2}){5}$/.test(mac) ? mac : '';
   document.getElementById('rd-buy-btn').href = PORTAL +
     '&linklogin=' + encodeURIComponent(CANONICAL_LOGIN + window.location.search) +
-    (linkOrig ? '&linkorig=' + encodeURIComponent(linkOrig) : '');
+    (linkOrig ? '&linkorig=' + encodeURIComponent(linkOrig) : '') +
+    (deviceMac ? '&mac=' + encodeURIComponent(deviceMac) : '');
 
   // #rd-voucher= receiver.
   (function () {

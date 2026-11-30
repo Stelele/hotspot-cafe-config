@@ -50,6 +50,14 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
 #rd-buy a { display: block; width: 100%; padding: 12px; border-radius: 8px;
   border: 1px solid var(--teal); color: var(--teal); font-size: 15px; font-weight: 600;
   text-align: center; text-decoration: none; }
+#rd-buy p.rd-fair-use { margin: 12px 0 0; font-size: 11px; color: rgba(255,255,255,.5); }
+/* Welcome back: the device's recent voucher, offered again with one tap. */
+#rd-welcome { display: none; background: rgba(30,186,185,.15); border: 1px solid var(--teal);
+  border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 14px; }
+#rd-welcome .code { font-size: 22px; font-weight: 700; letter-spacing: .5px; margin: 4px 0 10px; }
+#rd-welcome button { width: 100%; padding: 12px; border: 0; border-radius: 8px;
+  background: var(--teal); color: var(--ink); font-size: 16px; font-weight: 700;
+  cursor: pointer; font-family: inherit; }
 .foot { margin-top: 16px; font-size: 12px; color: rgba(255,255,255,.45); }
 .foot a { color: var(--teal); text-decoration: none; }
 </style>
@@ -60,6 +68,11 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
   <h1>Njeremoto Internet Cafe</h1>
   <p class="sub">Please log in to use the internet hotspot service</p>
   <div id="rd-banner"></div>
+  <div id="rd-welcome">
+    <div id="rd-welcome-plan">Welcome back! Your voucher is</div>
+    <div class="code" id="rd-welcome-code"></div>
+    <button id="rd-welcome-go" type="button">Connect</button>
+  </div>
   <div id="rd-loading"><div class="spin"></div><p>Connecting you to the internet&hellip;</p></div>
   <div class="tab-bar">
     <button class="tab-btn active" data-tab="voucher" type="button">Voucher</button>
@@ -77,6 +90,10 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
       <div id="rd-buy">
         <p>No voucher yet? Buy one with EcoCash / InnBucks / Omari — you will be connected automatically, no code typing needed.</p>
         <a id="rd-buy-btn" href="#">Buy a WiFi Voucher</a>
+        <!-- Fair-use notice (Starlink AUP; enforced on the router by mikrotik/06-fair-use.rsc). -->
+        <p class="rd-fair-use">By connecting you agree to our fair-use rules: no torrents or other
+          file-sharing apps, no pirated movies, music or software, and nothing illegal. Breaking these
+          rules ends your access without a refund.</p>
       </div>
     </div>
 
@@ -132,9 +149,13 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
   // serve identical files, so the status host returns here with no difference.
   var PORTAL = 'https://njeremoto.jh.erpnext.com/voucher-checkout/?embed=1';
   var CANONICAL_LOGIN = 'https://radius.giftmugweni.com' + window.location.pathname;
+  // mac= lets the sale record this device for welcome back (below).
+  var MAC_RE = /^[0-9A-Fa-f]{2}([:-]?[0-9A-Fa-f]{2}){5}$/;
+  var deviceMac = MAC_RE.test(clientMac) ? clientMac : '';
   document.getElementById('rd-buy-btn').href = PORTAL +
     '&linklogin=' + encodeURIComponent(CANONICAL_LOGIN + window.location.search) +
-    (linkOrig ? '&linkorig=' + encodeURIComponent(linkOrig) : '');
+    (linkOrig ? '&linkorig=' + encodeURIComponent(linkOrig) : '') +
+    (deviceMac ? '&mac=' + encodeURIComponent(deviceMac) : '');
 
   // Tabs.
   document.querySelectorAll('.tab-btn').forEach(function (btn) {
@@ -214,7 +235,83 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
     if (!clientIp) return;
     submitVoucher(d.code);
   });
-  fromFragment();
+  // ---- TEMPORARY welcome-back tracker (added 2026-11-30) --------------------
+  // Remove once the feature is proven on real phones. Each step requests
+  // img/rd-wb.gif so nginx logs it with the browser; droplet/welcome-back-report.py
+  // matches Connect taps against RADIUS. Sends the event and the device MAC
+  // (already in this page's URL), never the voucher code.
+  // Events: miss (nothing found), fail (network/CORS error or 8 s timeout),
+  // error (ERPNext non-2xx, &status=), shown (box rendered), connect (tapped).
+  function track(event, status) {
+    try {
+      var img = new Image();
+      img.src = 'img/rd-wb.gif?e=' + encodeURIComponent(event) +
+        '&mac=' + encodeURIComponent(deviceMac) +
+        (status ? '&status=' + encodeURIComponent(status) : '') + '&t=' + Date.now();
+    } catch (e) {}
+  }
+
+  // ---- Welcome back ----------------------------------------------------------
+  // Phones auto-login after buying and the captive-portal window closes before
+  // they see the code. When the same device lands here again, ask ERPNext for
+  // its recent live voucher (radius_desk get_welcome_back_voucher) and offer
+  // it with one tap. ERPNext only sends CORS for the primary portal host, so
+  // this runs there only (the status host would just fail).
+  var WELCOME_API = 'https://njeremoto.jh.erpnext.com/api/method/' +
+    'radius_desk.radius_desk.doctype.voucher_sale.voucher_sale.get_welcome_back_voucher';
+  function showWelcomeBack(code, plan) {
+    document.getElementById('rd-welcome-plan').textContent =
+      'Welcome back! Your ' + (plan ? plan + ' ' : '') + 'voucher is';
+    document.getElementById('rd-welcome-code').textContent = code;
+    document.getElementById('rd-welcome-go').addEventListener('click', function () {
+      track('connect');
+      submitVoucher(code);
+    });
+    document.getElementById('rd-welcome').style.display = 'block';
+    var input = document.getElementById('voucherCode');
+    if (input && !input.value) input.value = code;
+    track('shown');
+  }
+  function welcomeBackCheck() {
+    if (!clientIp || !deviceMac || !window.fetch) return;
+    if (window.location.hostname !== 'radius.giftmugweni.com') return;
+    var done = false;
+    // Abort on timeout so an unanswered request doesn't hold a connection open.
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () {
+      done = true;
+      if (ctl) ctl.abort();
+      track('fail');
+    }, 8000);
+    var opts = { credentials: 'omit' };
+    if (ctl) opts.signal = ctl.signal;
+    fetch(WELCOME_API + '?mac=' + encodeURIComponent(deviceMac), opts)
+      .then(function (r) {
+        if (r.ok) return r.json();
+        if (!done) { done = true; clearTimeout(timer); track('error', r.status); }
+        return null;
+      })
+      .then(function (d) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        var m = (d && d.message) || {};
+        if (m.found && CODE_RE.test(m.voucher_code || '')) {
+          showWelcomeBack(m.voucher_code, typeof m.plan === 'string' ? m.plan : '');
+        } else {
+          track('miss');
+        }
+      })
+      .catch(function () { // best effort: never block login
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        track('fail');
+      });
+  }
+
+  // A fresh purchase (#rd-voucher=) is already connecting: don't offer another.
+  if (!fromFragment()) welcomeBackCheck();
 })();
 </script>
 </body>
