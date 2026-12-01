@@ -218,12 +218,23 @@ hotspot directory first — rollback is re-uploading the old `login.html`.
 - FreeRADIUS 3.0 + RADIUSDesk (CakePHP 4, `/var/www/rdcore/cake4/rd_cake`).
 - Site-wide secret in `/etc/freeradius/3.0/sites-enabled/dynamic-clients`.
 - UFW: `51820/udp`, `1812/udp` + `1813/udp` from `10.10.10.2`.
-- **Time-cap bug fix** (see SESSION-LOG): `/etc/freeradius/3.0/policy.d/radiusdesk`
-  `Rd-Used-Time` queries repointed to `SUM(acctsessiontime) FROM radacct ... AND
-  acctstoptime IS NOT NULL`; same change in
-  `src/Shell/Task/UsageTask.php` (`time_usage`, `time_usage_for_mac`,
-  `find_no_reset_time_usage`); cron restored at `/etc/cron.d/radiusdesk` (6 jobs).
-  Backups at `/root/freeradius-backups/`.
+- **Time-cap bug fix** (see SESSION-LOG PART 2 and PART 15): the 6
+  `Rd-Used-Time` queries in `/etc/freeradius/3.0/policy.d/radiusdesk` count
+  `SUM(acctsessiontime) FROM radacct_history ... AND acctstoptime IS NOT NULL`.
+  `src/Shell/Task/UsageTask.php` does the same in 5 queries (`time_usage`,
+  `time_usage_for_mac`, `find_no_reset_time_usage`).
+  - **Count finished sessions from `radacct_history`, never from `radacct`.**
+    The radacct update trigger copies a session into `radacct_history` when it
+    stops. The hourly MySQL event `cleanup_radacct` then deletes it from
+    `radacct`.
+  - The cron is at `/etc/cron.d/radiusdesk` (6 jobs).
+  - Backups are in `/root/freeradius-backups/`; `*.20261201-120016` is from
+    before the history fix.
+- **FreeRADIUS restarts drop accounting.** An Accounting-Stop that arrives
+  during `systemctl restart freeradius` is lost ("not sent: no response" in the
+  router log). The session stays open until RadiusDesk's `auto_close` cron
+  closes it, which happens one hour (`session_dead_time`) after its last
+  interim update. Until then, `Simultaneous-Use` can refuse that voucher.
 
 ## 9. Gotchas (full list)
 
@@ -232,6 +243,7 @@ hotspot directory first — rollback is re-uploading the old `login.html`.
 | WiFi flaps `unicast key exchange timeout` | wrong PSK + `station-pseudobridge` flaps unbridged | correct PSK + `mode=station` |
 | WG handshake OK, no data | no auto route on ROS 7.22.2 | static route `10.10.10.1/32 gateway=wg1` |
 | Rate limits ignored | fasttrack bypasses queues | disable fasttrack |
+| Hour vouchers get their full time back on reconnect | `Rd-Used-Time` summed `radacct`, which `cleanup_radacct` empties of finished sessions every hour | sum `radacct_history` (2026-12-01) |
 | CoA NAK `Unsupported-Extension` | RouterOS matches sessions by host IP | include `Framed-IP-Address` in Disconnect-Request |
 | SSH refused after hotspot on | hotspot firewall blocks non-bypassed hosts | MAC ip-binding bypass first |
 | Mgmt IP changed (.254→.253) | DHCP swap re-leased the laptop | bypass by MAC, not IP |
