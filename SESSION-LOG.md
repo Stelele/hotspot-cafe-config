@@ -352,6 +352,7 @@ Status: router-side rollout complete; device QA checklist pending.
   it's usually reached by typing the status host, without router context.
 - radius_desk PR #10 (merged, deployed 2026-11-30): `client_mac` on Voucher
   Sale, the guest lookup (Completed Web sales from that MAC in the last 5 days,
+  an age limit removed by radius_desk PR #14 in PART 15,
   skipping vouchers RadiusDesk reports depleted/expired/100% used), CORS for the
   portal origin only, plus a fix to the RadiusDesk voucher lookup
   (needs `cloud_id` + JSON `filter`, rows under `items`).
@@ -374,3 +375,45 @@ Status: router-side rollout complete; device QA checklist pending.
   within 120 s. Run:
   `ssh root@droplet 'python3 -' < droplet/welcome-back-report.py`.
   Remove the tracker, `img/rd-wb.gif` and the script once proven.
+
+## PART 15 — Time caps counted only the last hour; welcome back while a voucher lasts (2026-12-01)
+
+- Found while checking a 24 Hour voucher: it had 15h 28m used, but the router
+  gave its next session `session-time-left=23:35:39`, a full day.
+- **Root cause.** The PART 2 fix pointed `Rd-Used-Time` (FreeRADIUS) and
+  `UsageTask.php` (RadiusDesk's `perc_time_used`) at finished sessions in
+  `radacct`. RadiusDesk 8.095 splits accounting:
+  - the `manage_user_stats_after_update` trigger copies a session to
+    `radacct_history` when it stops;
+  - the MySQL event `cleanup_radacct` deletes finished sessions from `radacct`
+    every hour.
+
+  So time used was forgotten an hour after each session ended.
+  - **Hour plans could be stretched indefinitely by reconnecting.** A single
+    long session was still cut off at its limit.
+  - **The usage percentages were wrong:** 15.8h used showed as 0%.
+  - **The 5 GB plan was unaffected.** Its data cap is counted from `user_stats`
+    and its expiry from `radacct_history`.
+- **Fix, live 2026-12-01 ~12:00 UTC.**
+  - In `policy.d/radiusdesk`, `sed` repointed the 6 `Rd-Used-Time` lines to
+    `FROM radacct_history`.
+  - The same change went into the 5 time-sum queries in `UsageTask.php`.
+  - `freeradius -CX` passed, then `systemctl restart freeradius`.
+  - Backups are at `/root/freeradius-backups/*.20261201-120016`.
+- **Online sessions were left running.** Router sessions don't depend on
+  FreeRADIUS once they're approved.
+  - One phone dropped by keepalive timeout at the moment of the restart, and its
+    Accounting-Stop was lost. With the owner's approval, its radacct row was
+    closed by hand at the router's logout time (Lost-Carrier). The trigger
+    copied it to history.
+- **Recalculated every used voucher.** Each one was queued in `new_accountings`
+  (latest MAC from history), then `bin/cake accounting` was run as www-data.
+  - Percentages now match real usage (for example 58199 s → 67%).
+  - Backup: `/root/rd-vouchers-bak-20261201.sql`.
+- **radius_desk PR #14.** Welcome back no longer has a 5-day limit.
+  - It checks the device's 10 newest web sales and offers the first that
+    RadiusDesk reports as not depleted, expired, 100% used or deleted.
+  - It depends on the percentage fix above.
+- **To verify.** On the next reconnect of a used Hour voucher, the router's
+  `session-time-left` should equal the cap minus its history total.
+
