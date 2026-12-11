@@ -251,8 +251,8 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
   // Each event requests img/rd-wb.gif so nginx logs it with the browser. Sends
   // the event and the device MAC (already in this page's URL), never the
   // voucher code. Returns the image (null on failure) so callers can wait.
-  // Funnel (droplet/funnel-report.py, kept): open (page loaded), buy (Buy
-  // tapped), paid (back from checkout with a voucher).
+  // Funnel (droplet/funnel-report.py, kept): buy (Buy tapped), paid (back
+  // from checkout with a voucher). Page loads are counted from nginx's log.
   // Welcome back (droplet/welcome-back-report.py, TEMPORARY since 2026-11-30;
   // remove these with that script once the feature is proven): miss (nothing
   // found), fail (network/CORS error or 8 s timeout), error (ERPNext non-2xx,
@@ -326,7 +326,6 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
       });
   }
 
-  track('open');
   // A fresh purchase (#rd-voucher=) is already connecting: don't offer another.
   if (!fromFragment()) welcomeBackCheck();
 })();

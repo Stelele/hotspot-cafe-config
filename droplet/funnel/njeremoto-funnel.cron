@@ -1,0 +1,4 @@
+# /etc/cron.d/njeremoto-funnel
+# Rebuild the owner's funnel page (https://radius.giftmugweni.com/funnel/)
+# every 15 minutes. Errors go to /var/log/njeremoto-funnel.log.
+*/15 * * * * root nice /usr/bin/python3 /opt/njeremoto/funnel-report.py --days 30 --html /var/www/njeremoto-funnel/index.html 2>>/var/log/njeremoto-funnel.log

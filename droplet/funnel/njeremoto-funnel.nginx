@@ -1,0 +1,9 @@
+# /etc/nginx/snippets/njeremoto-funnel.conf
+# Included in the radius.giftmugweni.com 443 server block of sites-enabled/default.
+# ^~ stops the site's regex locations (.php, images) from taking these URLs.
+location ^~ /funnel/ {
+    alias /var/www/njeremoto-funnel/;
+    auth_basic "Njeremoto funnel";
+    auth_basic_user_file /etc/nginx/njeremoto-funnel.htpasswd;
+    add_header Cache-Control "no-store";
+}
