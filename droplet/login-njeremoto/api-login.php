@@ -12,6 +12,30 @@ function fail(string $public, int $code = 200, string $priv = ''): void {
     exit;
 }
 
+// Turn the RADIUS Reply-Message (relayed in the router's trap) into a message
+// a customer can act on. Texts come from FreeRADIUS on the droplet:
+// check_usage.pl, check_usage_data.pl, policy.d/radiusdesk, radiusd.conf.
+// Return values are constants (the page renders them as HTML).
+function rejectMessage(string $trap): string {
+    $buy = ' Please buy a new voucher to keep browsing.';
+    if (preg_match('/Maximum usage exceeded|time for voucher .* is depleted/i', $trap)) {
+        return 'This voucher has expired: its time has been used up.' . $buy;
+    }
+    if (preg_match('/data allowance/i', $trap)) {
+        return 'This voucher has used all its data.' . $buy;
+    }
+    if (preg_match('/already logged in|Simultaneous connections limited/i', $trap)) {
+        return 'This voucher is already in use on another device. It works on one device at a time.';
+    }
+    if (preg_match('/account (disabled|suspended|terminated)|invalid admin state/i', $trap)) {
+        return 'This voucher has been disabled. Please ask a staff member for help.';
+    }
+    if (preg_match('/not registered/i', $trap)) {
+        return 'We could not find that voucher code or username. Please check it and try again.';
+    }
+    return 'Invalid voucher or username/password.';
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { fail('Method not allowed.', 405); }
 
 // Same-origin only (both portal hosts).
@@ -81,7 +105,7 @@ try {
         if (is_string($v) && (str_contains($v, 'failure') || str_contains($v, 'invalid') || str_contains($v, 'reject'))) { $trap = $v; }
     });
     if ($trap !== '') {
-        fail('Invalid voucher or username/password.', 200, 'router trap for ' . $ip . ': ' . $trap);
+        fail(rejectMessage($trap), 200, 'router trap for ' . $ip . ': ' . $trap);
     }
     // Success landing: ALWAYS the usage page first (usage-first flow).
     // dst is server-built: usage + ?ip= and, when the router supplied a
