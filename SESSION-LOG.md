@@ -487,3 +487,13 @@ Status: router-side rollout complete; device QA checklist pending.
 - Rollback: router per the `.rsc`; delete the two droplet files, restart
   rsyslog, `ufw delete allow from 10.10.10.2 to any port 514 proto udp`; copy
   the index.html backup back.
+- Owner's web page (same day): `https://radius.giftmugweni.com/funnel/`, basic
+  auth user `njeremoto` (password given to the owner, not stored here).
+  `/opt/njeremoto/funnel-report.py --html` from `/etc/cron.d/njeremoto-funnel`
+  every 15 min; nginx snippet `/etc/nginx/snippets/njeremoto-funnel.conf`
+  included in the radius.giftmugweni.com 443 block (backup
+  `/root/nginx-default.bak-20261211`). Errors: `/var/log/njeremoto-funnel.log`.
+- "Saw the login page" now counts the `index.html?...&mac=` request itself, not
+  the page's `open` event (removed): an Infinix phone's sign-in window fetched
+  the page at 16:18 and closed before any script or image loaded. This also
+  gives that step the 14 days of nginx history from before the funnel.

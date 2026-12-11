@@ -135,7 +135,8 @@ Where each step comes from:
 | Step | Source |
 |------|--------|
 | joined | router DHCP `assigned` log lines → rsyslog → `/var/log/njeremoto-router.log` |
-| opened, buy, paid | login page tracker (`img/rd-wb.gif?e=open|buy|paid`) → nginx access log |
+| opened | the login page request (`index.html?...&mac=`) in the nginx access log |
+| buy, paid | login page tracker (`img/rd-wb.gif?e=buy` / `e=paid`) → nginx access log |
 | online | `radacct` + `radacct_history` |
 
 Deploy, droplet first:
@@ -153,14 +154,33 @@ ufw allow from 10.10.10.2 to any port 514 proto udp
 # 2. keep nginx logs long enough for the page steps (Ubuntu default is 14 days)
 sed -i 's/^\(\s*rotate\) 14$/\1 180/' /etc/logrotate.d/nginx
 
-# 3. login page with the open/buy/paid events
+# 3. login page with the buy/paid events
 scp droplet/login-njeremoto/index.html root@165.232.33.196:/var/www/rdcore/login/njeremoto/
 ```
 
 Then on the router, run `mikrotik/07-join-logging.rsc` over SSH and join a phone.
 `tail /var/log/njeremoto-router.log` should show an `assigned ... for <MAC>` line.
 
-Report:
+Owner's page: **https://radius.giftmugweni.com/funnel/** (user `njeremoto`,
+password in 1Password; the hash is in `/etc/nginx/njeremoto-funnel.htpasswd`).
+Today, the last 7 days and each of the last 30 days, rebuilt every 15 minutes.
+
+```bash
+# 4. web page (droplet)
+mkdir -p /opt/njeremoto /var/www/njeremoto-funnel
+cp funnel-report.py /opt/njeremoto/                          # from droplet/
+cp njeremoto-funnel.nginx /etc/nginx/snippets/njeremoto-funnel.conf
+# add after `server_name radius.giftmugweni.com; # managed by Certbot`
+# in /etc/nginx/sites-enabled/default:   include snippets/njeremoto-funnel.conf;
+printf 'njeremoto:%s\n' "$(openssl passwd -apr1 '<password>')" > /etc/nginx/njeremoto-funnel.htpasswd
+chown root:www-data /etc/nginx/njeremoto-funnel.htpasswd; chmod 640 /etc/nginx/njeremoto-funnel.htpasswd
+nginx -t && systemctl reload nginx
+cp njeremoto-funnel.cron /etc/cron.d/njeremoto-funnel
+```
+
+Change the password: rerun the `printf ... > htpasswd` line (no reload needed).
+
+Text report from a laptop:
 
 ```bash
 ssh -i ~/.ssh/<droplet-key> root@165.232.33.196 'python3 - --days 14' < droplet/funnel-report.py
