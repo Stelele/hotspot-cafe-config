@@ -1,0 +1,13 @@
+# /etc/logrotate.d/njeremoto-router
+# Six months of join events for droplet/funnel-report.py.
+/var/log/njeremoto-router.log {
+    weekly
+    rotate 26
+    compress
+    delaycompress
+    missingok
+    notifempty
+    postrotate
+        /usr/lib/rsyslog/rsyslog-rotate
+    endscript
+}

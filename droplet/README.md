@@ -121,3 +121,55 @@ If it fails, check:
 - `/radius incoming print` on the router shows `accept=yes port=1700`
 - `wg1` is in the LAN interface list (Phase 3 step 4) so the firewall lets the
   packet in
+
+## 7. Connection funnel (who joins, who opens the portal, who pays)
+
+`droplet/funnel-report.py` counts unique devices (MACs) per cafe day at each step:
+**joined** the WiFi (router DHCP) → **opened** the login page → tapped **buy** →
+**paid** (came back from checkout with a voucher) → **online** (RADIUS session).
+It also shows how many joined but never opened the page (phones whose captive
+window did not pop up) and how many joined but never got online.
+
+Where each step comes from:
+
+| Step | Source |
+|------|--------|
+| joined | router DHCP `assigned` log lines → rsyslog → `/var/log/njeremoto-router.log` |
+| opened, buy, paid | login page tracker (`img/rd-wb.gif?e=open|buy|paid`) → nginx access log |
+| online | `radacct` + `radacct_history` |
+
+Deploy, droplet first:
+
+```bash
+# 1. rsyslog receiver + rotation (UDP 514, router only)
+scp droplet/funnel/30-njeremoto-router.conf root@165.232.33.196:/etc/rsyslog.d/
+scp droplet/funnel/njeremoto-router.logrotate root@165.232.33.196:/etc/logrotate.d/njeremoto-router
+ssh root@165.232.33.196
+grep -n 'imudp' /etc/rsyslog.conf          # must be commented out, or drop module(load="imudp") from our file
+rsyslogd -N1                               # config check
+systemctl restart rsyslog
+ufw allow from 10.10.10.2 to any port 514 proto udp
+
+# 2. keep nginx logs long enough for the page steps (Ubuntu default is 14 days)
+sed -i 's/^\(\s*rotate\) 14$/\1 180/' /etc/logrotate.d/nginx
+
+# 3. login page with the open/buy/paid events
+scp droplet/login-njeremoto/index.html root@165.232.33.196:/var/www/rdcore/login/njeremoto/
+```
+
+Then on the router, run `mikrotik/07-join-logging.rsc` over SSH and join a phone.
+`tail /var/log/njeremoto-router.log` should show an `assigned ... for <MAC>` line.
+
+Report:
+
+```bash
+ssh -i ~/.ssh/<droplet-key> root@165.232.33.196 'python3 - --days 14' < droplet/funnel-report.py
+```
+
+The report leaves out the cafe's own devices (`NOT_CUSTOMERS`: the customer AP
+and the hotspot bypass list); update it when `/ip hotspot ip-binding` changes.
+
+Limits: a device that rejoins while its DHCP lease is still valid gets no new
+`assigned` line, so "joined" can undercount short gaps. A phone that resets its
+network settings gets a new random MAC and counts as a new device. Buy taps on
+`usage.html` (login mode at the status address) are not tracked.

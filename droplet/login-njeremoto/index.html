@@ -156,6 +156,17 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
     '&linklogin=' + encodeURIComponent(CANONICAL_LOGIN + window.location.search) +
     (linkOrig ? '&linkorig=' + encodeURIComponent(linkOrig) : '') +
     (deviceMac ? '&mac=' + encodeURIComponent(deviceMac) : '');
+  // Record the tap before leaving: wait for the tracker image (or 500 ms at
+  // most) so navigating away does not cancel its request.
+  document.getElementById('rd-buy-btn').addEventListener('click', function (e) {
+    var href = this.href;
+    var left = false;
+    function go() { if (!left) { left = true; window.location.href = href; } }
+    e.preventDefault();
+    var img = track('buy');
+    if (img) { img.onload = img.onerror = go; }
+    setTimeout(go, 500);
+  });
 
   // Tabs.
   document.querySelectorAll('.tab-btn').forEach(function (btn) {
@@ -223,6 +234,7 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
     var code = m[1];
     try { code = decodeURIComponent(code); } catch (e) {}
     if (!CODE_RE.test(code)) return false;
+    track('paid');
     if (!clientIp) { showBanner('Your voucher code is <b>' + code + '</b> — enter it above and press Connect.'); return true; }
     submitVoucher(code);
     return true;
@@ -235,20 +247,24 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
     if (!clientIp) return;
     submitVoucher(d.code);
   });
-  // ---- TEMPORARY welcome-back tracker (added 2026-11-30) --------------------
-  // Remove once the feature is proven on real phones. Each step requests
-  // img/rd-wb.gif so nginx logs it with the browser; droplet/welcome-back-report.py
-  // matches Connect taps against RADIUS. Sends the event and the device MAC
-  // (already in this page's URL), never the voucher code.
-  // Events: miss (nothing found), fail (network/CORS error or 8 s timeout),
-  // error (ERPNext non-2xx, &status=), shown (box rendered), connect (tapped).
+  // ---- Tracker ---------------------------------------------------------------
+  // Each event requests img/rd-wb.gif so nginx logs it with the browser. Sends
+  // the event and the device MAC (already in this page's URL), never the
+  // voucher code. Returns the image (null on failure) so callers can wait.
+  // Funnel (droplet/funnel-report.py, kept): open (page loaded), buy (Buy
+  // tapped), paid (back from checkout with a voucher).
+  // Welcome back (droplet/welcome-back-report.py, TEMPORARY since 2026-11-30;
+  // remove these with that script once the feature is proven): miss (nothing
+  // found), fail (network/CORS error or 8 s timeout), error (ERPNext non-2xx,
+  // &status=), shown (box rendered), connect (tapped).
   function track(event, status) {
     try {
       var img = new Image();
       img.src = 'img/rd-wb.gif?e=' + encodeURIComponent(event) +
         '&mac=' + encodeURIComponent(deviceMac) +
         (status ? '&status=' + encodeURIComponent(status) : '') + '&t=' + Date.now();
-    } catch (e) {}
+      return img;
+    } catch (e) { return null; }
   }
 
   // ---- Welcome back ----------------------------------------------------------
@@ -310,6 +326,7 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
       });
   }
 
+  track('open');
   // A fresh purchase (#rd-voucher=) is already connecting: don't offer another.
   if (!fromFragment()) welcomeBackCheck();
 })();
