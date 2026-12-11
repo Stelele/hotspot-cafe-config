@@ -101,7 +101,10 @@ Both profiles share the rate `Mikrotik-Rate-Limit := 10M/5M 15M/8M 10M/5M 5/5`
 |---------|----|-----|------|------|---------|
 | `1 Hour Uncapped` | 49 | vouchers (user=pass) | 3600 s **hard** cap | none | `Simultaneous-Use := 1` |
 | `Permanent` | 51 | permanent users | unlimited | none | `Simultaneous-Use := 1` |
-| `5 GB 5 Days` | 56 | vouchers (user=pass) | **5 days from first login** | **5 GiB hard** | `Simultaneous-Use := 1` |
+| `5 GB 5 Days` | 56 | vouchers (user=pass) | **7 days from first login** (was 5 until 2026-12-06) | **5 GiB hard** | `Simultaneous-Use := 1` |
+| `2 GB 30 Days` | 57 | vouchers (user=pass) | **30 days from first login** | **2 GiB hard** | `Simultaneous-Use := 1` |
+| `20 GB 20 Days` | 58 | vouchers (user=pass) | **20 days from first login** | **20 GiB hard** | `Simultaneous-Use := 1` |
+| `50 GB 30 Days` | 59 | vouchers (user=pass) | **30 days from first login** | **50 GiB hard** | `Simultaneous-Use := 1` |
 
 radgroupcheck (SimpleAdd_49): `Rd-Reset-Type-Time := never`,
 `Rd-Total-Time := 3600`, `Rd-Cap-Type-Time := hard`, `Simultaneous-Use := 1`.
@@ -113,11 +116,11 @@ pattern. `5 GB 5 Days` (56, added 2026-11-30) is different:
 
 - radgroupcheck (SimpleAdd_56): `Rd-Reset-Type-Data := never`,
   `Rd-Total-Data := 5368709120`, `Rd-Cap-Type-Data := hard`,
-  `Rd-Voucher := 05-00-00-00`, `Simultaneous-Use := 1`.
+  `Rd-Voucher := 07-00-00-00`, `Simultaneous-Use := 1`.
 - radgroupreply: `Fall-Through := Yes`,
   `Mikrotik-Rate-Limit := 20M/10M 30M/15M 20M/10M 5/5` (double the others).
 - `Rd-Voucher` (DD-HH-MM-SS) on the **group** makes every voucher on this
-  profile expire 5 days after its first session (`RADIUSdesk_voucher_check`
+  profile expire 7 days after its first session (`RADIUSdesk_voucher_check`
   counts from the earliest `radacct_history` row). That is the policy behind
   RADIUSDesk's per-voucher "activate on login", applied to the whole profile so
   the Frappe app needs no change.
@@ -127,6 +130,10 @@ pattern. `5 GB 5 Days` (56, added 2026-11-30) is different:
 - Created by direct SQL mirroring `profiles/simple-add.json` (no API password
   on hand); backup of the tables before the change:
   `/root/rd-profiles-bak-20261130.sql` on the droplet.
+- `2 GB 30 Days` (57), `20 GB 20 Days` (58), `50 GB 30 Days` (59), added
+  2026-12-10, copy 56 exactly except `Rd-Total-Data` (2147483648 /
+  21474836480 / 53687091200) and `Rd-Voucher` (`30-00-00-00` / `20-00-00-00` /
+  `30-00-00-00`). Same 20M/10M rate. Backup: `/root/rd-profiles-bak-20261210.sql`.
 
 ## 5. Repository layout
 

@@ -417,3 +417,53 @@ Status: router-side rollout complete; device QA checklist pending.
 - **To verify.** On the next reconnect of a used Hour voucher, the router's
   `session-time-left` should equal the cap minus its history total.
 
+
+## PART 16 — `5 GB 5 Days` now valid 7 days (2026-12-06)
+
+- Owner asked for the 5 GB plan to last 7 days instead of 5.
+- `radgroupcheck` id 173 (`SimpleAdd_56`, `Rd-Voucher`): `05-00-00-00` -> `07-00-00-00`.
+  Backup of the group's rows: `/root/rd-simpleadd56-bak-20261206.sql` on the droplet.
+  Rollback: `UPDATE radgroupcheck SET value='05-00-00-00' WHERE id=173;`
+- No vouchers existed on profile 56 at the time, so no customer was affected.
+- Verified by re-reading the row. Not re-tested with radclient (the expiry check
+  reads the group attribute, so the PART 13 logic is unchanged).
+- Profile name is still `5 GB 5 Days`; rename pending the owner's decision.
+
+## PART 17 — Work laptop skips the hotspot login (2026-12-06)
+
+- `mugweni-inspiron3542`, Wi-Fi `wlp6s0` MAC `AC:D1:B8:DB:1F:DF` (192.168.88.212).
+- `/ip hotspot ip-binding add mac-address=AC:D1:B8:DB:1F:DF type=bypassed server=all
+  comment="mugweni-inspiron3542 work laptop"` (binding #2, after ngift-pc and osmond-work).
+- Verified: hotspot host now flagged `P` (bypassed); router pings the laptop.
+- Only the Wi-Fi MAC is bypassed. Its ethernet `enp7s0` (`20:47:47:25:7F:BD`) is not.
+- Rollback: `/ip hotspot ip-binding remove [find mac-address=AC:D1:B8:DB:1F:DF]`.
+
+## PART 18 — Clear messages for expired / unknown vouchers (2026-12-06)
+
+- Customers saw "Invalid voucher or username/password." for every reject. The
+  router's API trap already carries the RADIUS Reply-Message; the nginx error
+  log showed customers mostly hit `Maximum usage exceeded` (time used up) and
+  `User <code> not registered` (typo / unknown code).
+- `api-login.php` `rejectMessage()` maps the trap to:
+  time used up / 5-day(7-day) expiry -> "This voucher has expired ... buy a new voucher";
+  data allowance -> "used all its data"; already logged in / "Simultaneous connections limited to 1" (the text actually sent) -> "in use on another
+  device"; disabled/suspended/terminated -> "ask a staff member";
+  not registered -> "could not find that voucher code or username".
+  Anything else keeps the old generic text. `usage.html` uses the same endpoint.
+- Deployed 2026-12-06 (php -l clean; endpoint answers). Backup of the previous
+  file: `/root/api-login.php.bak-20261206`. Rollback: copy it back.
+- Not yet seen with a real expired voucher on the cafe network.
+
+## PART 19 — Three more data bundles (2026-12-10)
+
+- Owner asked for 2 GB / 30 days, 20 GB / 20 days, 50 GB / 30 days. They will
+  set up the ERPNext Voucher Plans / Items themselves.
+- Created by direct SQL copying profile 56 (`profiles`, `profile_components`,
+  `radusergroup`, `radgroupcheck`, `radgroupreply`), one transaction:
+  - `2 GB 30 Days`  -> profile 57, `SimpleAdd_57`, 2147483648 B, `Rd-Voucher 30-00-00-00`
+  - `20 GB 20 Days` -> profile 58, `SimpleAdd_58`, 21474836480 B, `Rd-Voucher 20-00-00-00`
+  - `50 GB 30 Days` -> profile 59, `SimpleAdd_59`, 53687091200 B, `Rd-Voucher 30-00-00-00`
+  - All: hard data cap, never resets, one device, 20M/10M (burst 30M/15M).
+- Backup before the change: `/root/rd-profiles-bak-20261210.sql`.
+- Not yet tested with radclient (unlike PART 13). The first real voucher on
+  each profile is the first live test.
