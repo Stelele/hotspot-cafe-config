@@ -281,12 +281,13 @@ def write_html(path: str, rows: list[tuple[dt.date, Sets]]) -> None:
         "</div>"
     )
     body = "\n".join(
-        f"<tr><td>{day:%a %d}</td>" + "".join(f"<td>{len(sets[s])}</td>" for s in STEPS)
+        f"<tr><td>{day:%a %b} {day.day}</td>" + "".join(f"<td>{len(sets[s])}</td>" for s in STEPS)
         + "".join(f"<td>{n}</td>" for n in gaps(sets)) + "</tr>"
         for day, sets in reversed(rows)
     )
+    now = dt.datetime.now(CAFE_TZ)
     page = PAGE.format(
-        updated=dt.datetime.now(CAFE_TZ).strftime("%a %d %b %Y, %H:%M"),
+        updated=f"{now:%a %b} {now.day}, {now:%H:%M}",
         tiles=tiles,
         today_funnel=funnel_html(today_sets),
         week_funnel=funnel_html(week),
