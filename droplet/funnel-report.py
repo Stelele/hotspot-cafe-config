@@ -9,7 +9,7 @@ Steps, each counted as unique devices (MAC addresses) per day:
   opened  was sent the login page           - index.html?...&mac= (nginx log;
           counted from the request, so it holds even when the phone's
           sign-in window closes before the page's scripts run)
-  buy     tapped "Buy a WiFi Voucher"       - tracker e=buy   (nginx log)
+  buy     tapped the Buy button             - tracker e=buy   (nginx log)
   paid    came back from checkout with a voucher - tracker e=paid
   online  started a RADIUS session          - radacct + radacct_history
 
@@ -246,7 +246,8 @@ ul.muted {{ padding-left: 18px; }}
 <li><b>Never saw page</b>: joined the WiFi but the login page never loaded (the phone's sign-in window did not open, or they ignored it).</li>
 <li><b>Never online</b>: joined the WiFi but did not log in that day.</li>
 <li><b>Got online</b> can be higher than <b>Paid online</b>: vouchers sold at the counter, welcome-back and staff logins skip online payment.</li>
-<li>Joins are counted from 11 Dec 2026, 18:10. The cafe's own access point and staff laptops are left out.</li>
+<li>Experiment: the Buy button reads "Buy Voucher with EcoCash" since Fri Dec 11, 19:04 (was "Buy a WiFi Voucher"). Compare Tapped Buy against Saw the login page.</li>
+<li>Joins are counted from Fri Dec 11, 18:10. The cafe's own access point and staff laptops are left out.</li>
 </ul>
 </main>
 </body>

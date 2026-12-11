@@ -497,3 +497,13 @@ Status: router-side rollout complete; device QA checklist pending.
   the page's `open` event (removed): an Infinix phone's sign-in window fetched
   the page at 16:18 and closed before any script or image loaded. This also
   gives that step the 14 days of nginx history from before the funnel.
+
+## PART 21 — Buy button experiment (2026-12-11)
+
+- Owner's experiment: the Buy button on `index.html` and `usage.html` reads
+  "Buy Voucher with EcoCash" (was "Buy a WiFi Voucher") from 17:04 UTC
+  (19:04 cafe time). Measure on the funnel page: Tapped Buy / Saw the login page.
+- Buy taps were only tracked from 16:09 UTC the same day, so the old text has
+  under an hour of baseline.
+- Backup of the previous usage.html: `/root/njeremoto-usage.html.bak-20261211`.
+  Rollback: put the old text back in both files and redeploy.
