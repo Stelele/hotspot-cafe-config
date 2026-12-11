@@ -467,3 +467,23 @@ Status: router-side rollout complete; device QA checklist pending.
 - Backup before the change: `/root/rd-profiles-bak-20261210.sql`.
 - Not yet tested with radclient (unlike PART 13). The first real voucher on
   each profile is the first live test.
+
+## PART 20 — Connection funnel (2026-12-11)
+
+- Owner wanted to know how many devices join the WiFi without buying, and
+  whether they reach the payment page. Some phones never auto-open the portal.
+- Router log check before building: about 20 phones joined on 2026-12-11 and
+  none started a RADIUS session that day.
+- Droplet: `/etc/rsyslog.d/30-njeremoto-router.conf` (UDP 514 ->
+  `/var/log/njeremoto-router.log`), `/etc/logrotate.d/njeremoto-router`
+  (26 weeks), `ufw allow from 10.10.10.2 to any port 514 proto udp`.
+  nginx logs now kept 180 days (was 14); backup `/root/logrotate-nginx.bak-20261211`.
+- Login page: tracker events `open`, `buy`, `paid` deployed; backup
+  `/root/njeremoto-index.html.bak-20261211`.
+- Router: `/system logging action` `droplet` + rule `topics=dhcp,!debug`
+  (`mikrotik/07-join-logging.rsc`). Path verified with a temporary `script`
+  rule (removed); test line is the first line of the log.
+- Report: `droplet/funnel-report.py` (see `droplet/README.md` section 7).
+- Rollback: router per the `.rsc`; delete the two droplet files, restart
+  rsyslog, `ufw delete allow from 10.10.10.2 to any port 514 proto udp`; copy
+  the index.html backup back.

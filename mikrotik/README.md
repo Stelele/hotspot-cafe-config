@@ -38,7 +38,7 @@ between phases.
 | 4 | portal upload + reboot | after 3 | New Arrivals appears in RADIUSDesk |
 | 5 | `05-external-login.rsc` + `hotspot-redirect/login.html` | HTTPS login (2026-09-17, live) | droplet login page shows lock icon |
 | 6 | `06-fair-use.rsc` | torrent/P2P block (2026-11-29, live) | `nc -vz portquiz.net 6881` from a customer device times out |
-| 7 | `07-join-logging.rsc` | DHCP joins to droplet syslog for the connection funnel (not deployed yet) | joining a phone adds an `assigned` line to `/var/log/njeremoto-router.log` on the droplet |
+| 7 | `07-join-logging.rsc` | DHCP joins to droplet syslog for the connection funnel (2026-12-11, live) | joining a phone adds an `assigned` line to `/var/log/njeremoto-router.log` on the droplet |
 
 > **Plug into ether2-4 first.** WinBox management must come from the LAN side
 > (192.168.88.1) - after step 1 the router is a router, not a bridge, and the
