@@ -507,3 +507,27 @@ Status: router-side rollout complete; device QA checklist pending.
   under an hour of baseline.
 - Backup of the previous usage.html: `/root/njeremoto-usage.html.bak-20261211`.
   Rollback: put the old text back in both files and redeploy.
+
+## PART 22 — Why joined phones never see the login page (2026-12-12)
+
+- Funnel showed most joined phones never load the login page. Findings:
+  - Many phones change MAC on every reconnect (ZTE-Blade-A36 x4, CTR-L91 x3),
+    inflating the count. Funnel now counts same-name MACs as one phone.
+  - Huawei/Honor phones almost never reach the droplet (26 redirect POSTs in
+    14 days vs 314 for other Android) though they were ~40% of joins. Not the
+    walled garden; not DNS: the router's upstream is AdGuard Family
+    (94.140.14.15/15.16) and every captive-check domain (hicloud, dbankcloud,
+    hihonorcloud, gstatic, apple, msft) resolves normally there.
+  - Overnight joins (23:09, 02:35, 04:22 cafe) are saved-network auto-joins.
+- RADIUS monitor (router up ~20 h): 9 requests, 1 accept, 2 rejects, 6
+  timeouts. Both portal logins in that time got answers (unknown user, used-up
+  voucher); the timeouts were not customer logins, most likely right after the
+  2026-12-11 ~12:00 UTC reboot before the tunnel was up. No sales since Dec 10.
+- One-hour DNS query logging (router rule `topics=dns`, removed by a one-shot
+  scheduler at 10:56 cafe time; verified gone). No Huawei joined in the window.
+  Redmi-A2 x2: connectivitycheck.gstatic.com, then radius.giftmugweni.com 13 s
+  later (portal opened). Galaxy-A71-5G: connectivitycheck.gstatic.com at
+  08:01:22, then only app traffic (WhatsApp, TikTok, Facebook), never the
+  portal: the phone saw the captive portal but the sign-in was never opened.
+- Next: test with a Huawei phone in the cafe; signage telling customers to tap
+  "Sign in to network" or open status-radius.giftmugweni.com.
