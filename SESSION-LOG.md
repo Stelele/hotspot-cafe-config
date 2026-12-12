@@ -531,3 +531,21 @@ Status: router-side rollout complete; device QA checklist pending.
   portal: the phone saw the captive portal but the sign-in was never opened.
 - Next: test with a Huawei phone in the cafe; signage telling customers to tap
   "Sign in to network" or open status-radius.giftmugweni.com.
+
+## PART 23 — Typed status address works without the router IP (2026-12-12)
+
+- Owner: typing status-radius.giftmugweni.com "sometimes doesn't work", has to
+  type 192.168.88.1. Cause: usage.html only knew the device from `?ip=` or a
+  remembered IP (localStorage), and login needs the MAC, which only the router
+  supplies. Typed/QR visits on a new phone could never log in ("Invalid
+  voucher..."), and a remembered IP could show another customer's session
+  after DHCP reuse.
+- Fix: usage.html with no ip (or no session and no mac) goes once to
+  `http://192.168.88.1/status` (60 s loop guard), remembered IP removed.
+  Router `hotspot/status.html` replaced by `mikrotik/hotspot-redirect/status.html`:
+  a logged-in phone is sent back with `ip`, `mac`, `link_logout`; a phone that
+  is not logged in gets redirect.html -> login -> login.html stub (RouterOS
+  manual: fstatus.html absent).
+- Backups: `/root/router-status.html.bak-20261212` (router's previous
+  status.html, on the droplet), `/root/njeremoto-usage.html.bak-20261212`.
+- Not yet tested on a phone in the cafe (logged in and logged out).

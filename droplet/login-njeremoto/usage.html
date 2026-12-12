@@ -141,7 +141,21 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
   function showBanner(html) { banner.innerHTML = html; banner.style.display = 'block'; }
 
   var ip = qp2('ip') || qp2('client_ip') || '';
-  try { if (!ip) ip = localStorage.getItem('rd_last_ip') || ''; } catch (e) {}
+  // Without the router's context (someone typed this address or scanned the
+  // poster QR) the page cannot tell which device it is on, and logging in
+  // needs the MAC. Go through the router once: http://192.168.88.1/status
+  // comes back here with ip/mac for a logged-in phone (router status.html
+  // stub) or lands on the login page with full context for one that is not.
+  // A remembered IP is not used: the router may have given it to someone else.
+  // The 60 s guard stops a loop if the router does not send the context back.
+  function viaRouter() {
+    var last = 0;
+    try { last = parseInt(sessionStorage.getItem('rd_via_router') || '0', 10); } catch (e) {}
+    if (Date.now() - last < 60000) return false;
+    try { sessionStorage.setItem('rd_via_router', String(Date.now())); } catch (e) {}
+    window.location.replace('http://192.168.88.1/status');
+    return true;
+  }
   var mac = qp2('mac');
   var linkOrig = qp2('link_orig');
   var linkLogout = qp2('link_logout'); // router logout servlet (stub-posted)
@@ -175,7 +189,6 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.ok && j.session) {
-          try { localStorage.setItem('rd_last_ip', ip); } catch (e) {}
           document.getElementById('u-user').textContent = j.session.username;
           document.getElementById('u-time').textContent = j.session.uptime || fmtDur(j.session.online_seconds);
           document.getElementById('u-left').textContent = j.session.time_left || '—';
@@ -194,11 +207,11 @@ input[type=submit] { width: 100%; padding: 12px; border: 0; border-radius: 8px;
           }
           document.getElementById('usage').classList.remove('hidden');
           sub.textContent = 'Your current session';
-        } else { showLogin('No active session found — please log in'); }
+        } else if (mac || !viaRouter()) { showLogin('No active session found — please log in'); }
       })
       .catch(function () { showLogin(); });
   }
-  if (!ip) { showLogin(); }
+  if (!ip) { if (!viaRouter()) showLogin('Could not find your device. Open 192.168.88.1 in your browser.'); }
   else {
     loadUsage();
     setInterval(function () {

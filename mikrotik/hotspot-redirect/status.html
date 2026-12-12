@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- Router status stub: replaces hotspot/status.html on the router.
+     The droplet's usage page sends phones here (http://192.168.88.1/status)
+     when it does not know which device it is talking to, e.g. someone typed
+     status-radius.giftmugweni.com. The router serves this page only to a
+     logged-in client and hands back its IP, MAC and logout link. A client that
+     is not logged in gets redirect.html -> login -> login.html stub instead
+     (RouterOS manual, Hotspot customisation: fstatus.html missing). -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Njeremoto WiFi</title>
+<meta http-equiv="refresh" content="0; url=https://status-radius.giftmugweni.com/login/njeremoto/usage.html?ip=$(ip)&amp;mac=$(mac-esc)&amp;link_logout=$(link-logout)">
+</head>
+<body>
+<p style="font-family:sans-serif;text-align:center;margin-top:40px">
+  <a href="https://status-radius.giftmugweni.com/login/njeremoto/usage.html?ip=$(ip)&amp;mac=$(mac-esc)&amp;link_logout=$(link-logout)">Continue to your WiFi status</a>
+</p>
+</body>
+</html>
