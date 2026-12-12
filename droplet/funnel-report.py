@@ -52,7 +52,7 @@ TRACKER_STEPS = {"buy": "buy", "paid": "paid"}
 
 # "<RFC 3339 receive time> <raw syslog> ... assigned 192.168.88.37 for B0:E4:5C:27:EF:F2 Samsung"
 # \b keeps "deassigned" (lease released) out.
-JOIN_RE = re.compile(r"^(?P<time>\S+) .*\bassigned \S+ for (?P<mac>[0-9A-Fa-f:]{17})")
+JOIN_RE = re.compile(r"^(?P<time>\S+) .*\bassigned \S+ for (?P<mac>[0-9A-Fa-f:]{17})(?: (?P<name>\S+))?")
 TRACKER_RE = re.compile(r'\[(?P<time>[^\]]+)\] "GET [^"]*?/rd-wb\.gif\?(?P<query>[^" ]*) HTTP')
 PAGE_RE = re.compile(r'\[(?P<time>[^\]]+)\] "GET /login/njeremoto/index\.html\?(?P<query>[^" ]*) HTTP')
 
@@ -74,14 +74,20 @@ def log_lines(pattern: str):
             yield from fh
 
 
-def read_joins(seen, since: dt.datetime) -> None:
+def read_joins(seen, since: dt.datetime) -> dict[str, str]:
+    """Record joins; return each MAC's phone name (DHCP hostname) where sent."""
+    names: dict[str, str] = {}
     for line in log_lines(JOIN_LOGS):
         m = JOIN_RE.search(line)
         if not m:
             continue
         when = dt.datetime.fromisoformat(m["time"]).astimezone(dt.timezone.utc).replace(tzinfo=None)
         if when >= since:
-            seen["joined"][cafe_day(when)].add(mac_key(m["mac"]))
+            mac = mac_key(m["mac"])
+            seen["joined"][cafe_day(when)].add(mac)
+            if m["name"]:
+                names[mac] = m["name"]
+    return names
 
 
 def read_portal(seen, since: dt.datetime) -> None:
@@ -131,14 +137,22 @@ def collect(days: int) -> tuple[dt.date, dt.date, list[tuple[dt.date, Sets]]]:
     since = dt.datetime.combine(first, dt.time(), CAFE_TZ).astimezone(dt.timezone.utc).replace(tzinfo=None)
 
     seen: dict[str, dict[dt.date, set[str]]] = {s: collections.defaultdict(set) for s in STEPS}
-    read_joins(seen, since)
+    names = read_joins(seen, since)
     read_portal(seen, since)
     read_online(seen, since)
+
+    # Many phones pick a new random MAC each time they reconnect, so one phone
+    # shows up as several MACs. Count MACs that sent the same phone name as one
+    # phone. Exact for names with a per-device suffix (android-70851600ba81e872,
+    # HUAWEI_P40_lite-ee284b65f); two people with a bare model name
+    # (ZTE-Blade-A36) count as one.
+    def phone(mac: str) -> str:
+        return "name:" + names[mac] if mac in names else mac
 
     rows = []
     for i in range(days):
         day = first + dt.timedelta(days=i)
-        rows.append((day, {s: seen[s].get(day, set()) - NOT_CUSTOMERS for s in STEPS}))
+        rows.append((day, {s: {phone(m) for m in seen[s].get(day, set()) - NOT_CUSTOMERS} for s in STEPS}))
     return first, today, rows
 
 
@@ -247,6 +261,7 @@ ul.muted {{ padding-left: 18px; }}
 <li><b>Never online</b>: joined the WiFi but did not log in that day.</li>
 <li><b>Got online</b> can be higher than <b>Paid online</b>: vouchers sold at the counter, welcome-back and staff logins skip online payment.</li>
 <li>Experiment: the Buy button reads "Buy Voucher with EcoCash" since Fri Dec 11, 19:04 (was "Buy a WiFi Voucher"). Compare Tapped Buy against Saw the login page.</li>
+<li>Several MACs that sent the same phone name count as one phone (many phones change MAC each time they reconnect). Two people with the same bare model name, like ZTE-Blade-A36, count as one.</li>
 <li>Joins are counted from Fri Dec 11, 18:10. The cafe's own access point and staff laptops are left out.</li>
 </ul>
 </main>
